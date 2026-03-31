@@ -1,0 +1,128 @@
+name: PR Format Validation
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  Validate-PR:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate branch name
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+
+          BRANCH_LABEL="invalid-branch-name"
+          LABEL_COLOR="d73a4a"
+
+          BRANCH_REGEX='^(main|develop|webtips_(f|h|r)_[a-zA-Z0-9._-]+)$'
+
+          branch_fail=""
+
+          # Branch check
+          if ! [[ "${HEAD_REF}" =~ ${BRANCH_REGEX} ]]; then
+            branch_fail="### **Branch Name Error**
+
+            \`${HEAD_REF}\`
+
+            **Allowed formats:**
+            - \`main\`
+            - \`develop\`
+            - \`webtips_(f|h|r)_[feature-name]\`
+            "
+          fi
+
+          # Helper functions
+          create_label() {
+            local label="$1"
+            curl -s -H "Authorization: token ${GITHUB_TOKEN}" \
+              "https://api.github.com/repos/${OWNER}/${REPO}/labels" | \
+              jq -e ".[] | select(.name==\"${label}\")" >/dev/null || \
+              curl -s -X POST -H "Authorization: token ${GITHUB_TOKEN}" \
+                -H "Accept: application/vnd.github.v3+json" \
+                -d "{\"name\":\"${label}\",\"color\":\"${LABEL_COLOR}\",\"description\":\"Validation error\"}" \
+                "https://api.github.com/repos/${OWNER}/${REPO}/labels"
+          }
+
+          add_label() {
+            local label="$1"
+            curl -s -X POST -H "Authorization: token ${GITHUB_TOKEN}" \
+              -H "Accept: application/vnd.github.v3+json" \
+              -d "{\"labels\":[\"${label}\"]}" \
+              "https://api.github.com/repos/${OWNER}/${REPO}/issues/${PR_NUMBER}/labels"
+          }
+
+          remove_label() {
+            local label="$1"
+            curl -s -X DELETE -H "Authorization: token ${GITHUB_TOKEN}" \
+              -H "Accept: application/vnd.github.v3+json" \
+              "https://api.github.com/repos/${OWNER}/${REPO}/issues/${PR_NUMBER}/labels/${label}" || true
+          }
+
+          # Apply or remove branch label
+          if [[ -n "$branch_fail" ]]; then
+            create_label "$BRANCH_LABEL"
+            add_label "$BRANCH_LABEL"
+          else
+            remove_label "$BRANCH_LABEL"
+          fi
+
+          # Post comment if there are failures
+          if [[ -n "$branch_fail" ]]; then
+            FIX_GUIDE="---
+
+            ### 🛠 How to Fix
+
+            #### Rename branch
+
+            \`\`\`bash
+            git branch -m new-branch-name
+            git push origin :${HEAD_REF} new-branch-name
+            # Running the above commands will automatically close the PR.
+            # Please open a new PR with the new branch name.
+            \`\`\`
+            "
+
+            COMMENT_BODY="## 🚫 PR Format Issues
+
+            ${branch_fail}
+
+            ${FIX_GUIDE}
+            "
+
+            # Remove existing bot comments
+            curl -s -H "Authorization: token ${GITHUB_TOKEN}" \
+              "https://api.github.com/repos/${OWNER}/${REPO}/issues/${PR_NUMBER}/comments" |
+              jq -r '.[] | select(.user.login=="github-actions[bot]") | .id' |
+              while read -r CID; do
+                curl -s -X DELETE -H "Authorization: token ${GITHUB_TOKEN}" \
+                  "https://api.github.com/repos/${OWNER}/${REPO}/issues/comments/${CID}"
+              done
+
+            # Add new comment
+            jq -n --arg body "$COMMENT_BODY" '{body:$body}' |
+              curl -s -S -H "Authorization: token ${GITHUB_TOKEN}" \
+                -H "Accept: application/vnd.github.v3+json" \
+                -d @- "https://api.github.com/repos/${OWNER}/${REPO}/issues/${PR_NUMBER}/comments"
+
+            exit 1
+          fi
+
+          echo "✅ All checks passed."

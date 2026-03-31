@@ -1,0 +1,50 @@
+{
+  "name": "webtips_starter_repo",
+  "version": "1.0.0",
+  "description": "Starter repo for WebTips projects",
+  "main": "index.js",
+  "scripts": {
+    "prepare": "husky",
+    "format": "prettier --write \"src/**/*.{js,html,css}\"",
+    "check": "prettier --check \"src/**/*.{js,html,css}\"",
+    "lintJS": "eslint \"src/**/*.js\"",
+    "lintHTML": "eslint --ext .html \"src/**/*.html\"",
+    "lintCSS": "stylelint \"src/**/*.css\""
+  },
+  "lint-staged": {
+    "**/*.js": [
+      "eslint --fix"
+    ],
+    "**/*.html": [
+      "eslint --ext .html --fix"
+    ],
+    "**/*.css": [
+      "stylelint --fix"
+    ]
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@commitlint/cli": "^20.3.1",
+    "@commitlint/config-conventional": "^20.3.1",
+    "@html-eslint/eslint-plugin": "^0.44.0",
+    "@html-eslint/parser": "^0.44.0",
+    "eslint": "8.57.0",
+    "eslint-config-airbnb-base": "^15.0.0",
+    "eslint-config-prettier": "10.1.8",
+    "eslint-plugin-import": "^2.29.1",
+    "eslint-plugin-jsdoc": "^52.0.4",
+    "eslint-plugin-prettier": "5.5.3",
+    "husky": "^9.0.11",
+    "lint-staged": "^16.1.2",
+    "prettier": "3.6.2",
+    "stylelint": "^16.3.1",
+    "stylelint-config-standard": "^39.0.0",
+    "stylelint-order": "^6.0.2"
+  },
+  "prettier": {
+    "printWidth": 120,
+    "singleQuote": true
+  }
+}

@@ -1,0 +1,43 @@
+# === Branch name validation ===
+LC_ALL=C
+local_branch="$(git rev-parse --abbrev-ref HEAD)"
+valid_branch_regex="^(webtips)_(f|h|r)_[a-zA-Z0-9._-]+$"
+
+message="❌ Invalid branch name.
+Branch names in this project must follow: webtips_(f|h|r)_your-feature
+Allowed: main, develop, or matching the above pattern.
+Your push has been rejected."
+
+if [[ "$local_branch" != "main" && "$local_branch" != "develop" && ! "$local_branch" =~ $valid_branch_regex ]]; then
+  echo "$message"
+  exit 1
+fi
+
+# === Lint checks ===
+# Uncomment the below lines to run lint test for before pushing
+
+# echo "🔍 Running ESLint for HTML before push..."
+# if npm run lintHTML; then
+#   echo "✅ HTML lint passed successfully."
+# else
+#   echo "❌ HTML lint failed."
+#   exit 1
+# fi
+
+# echo "🔍 Running Stylelint for CSS before push..."
+# if npm run lintCSS; then
+#   echo "✅ CSS lint passed successfully."
+# else
+#   echo "❌ CSS lint failed."
+#   exit 1
+# fi
+
+# echo "🔍 Running ESLint for JS before push..."
+# if npm run lintJS; then
+#   echo "✅ JS lint passed successfully."
+# else
+#   echo "❌ JS lint failed."
+#   exit 1
+# fi
+
+# echo "🎉 All lint checks passed!"

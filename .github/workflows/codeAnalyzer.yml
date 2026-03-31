@@ -1,0 +1,101 @@
+name: Analyze Code
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  format-check:
+    name: Lint Code Base with Prettier
+    runs-on: windows-2022
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+        with:
+          fetch-depth: 0
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Prettier
+        run: npm run format
+
+      - name: Prettier
+        run: npm run check
+
+  JS:
+    name: Lint JS Files
+    runs-on: windows-2022
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+        with:
+          fetch-depth: 0
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Check if JS files exist
+        id: check_js
+        shell: pwsh
+        run: |
+          $jsFiles = git ls-files "src/**/*.js"
+          if ($jsFiles) {
+            "has_js=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            "has_js=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          }
+
+      - name: Lint JavaScript files
+        if: ${{ steps.check_js.outputs.has_js == 'true' }}
+        run: npm run lintJS
+
+  HTML:
+    name: Lint HTML Files
+    runs-on: windows-2022
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+        with:
+          fetch-depth: 0
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Lint HTML files
+        run: npm run lintHTML
+
+  CSS:
+    name: Lint CSS Files
+    runs-on: windows-2022
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+        with:
+          fetch-depth: 0
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Check if CSS files exist
+        id: check_css
+        shell: pwsh
+        run: |
+          $cssFiles = git ls-files '*.css'
+          if ($cssFiles) {
+            "has_css=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            "has_css=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          }
+
+      - name: Lint CSS files
+        if: ${{ steps.check_css.outputs.has_css == 'true' }}
+        run: npm run lintCSS

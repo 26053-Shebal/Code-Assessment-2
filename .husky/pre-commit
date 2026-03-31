@@ -1,0 +1,54 @@
+# === Branch name validation ===
+LC_ALL=C
+
+# Function to get the actual branch name even during rebase/merge/cherry-pick/etc.
+get_branch_name() {
+  local branch
+
+  # Try normal branch detection
+  branch="$(git symbolic-ref --short HEAD 2>/dev/null || true)"
+
+  if [[ -z "$branch" || "$branch" == "HEAD" ]]; then
+    # Detached HEAD — check for rebase/merge/cherry-pick info
+    for ref_file in \
+      "$(git rev-parse --git-dir)/rebase-merge/head-name" \
+      "$(git rev-parse --git-dir)/rebase-apply/head-name" \
+      "$(git rev-parse --git-dir)/MERGE_HEAD" \
+      "$(git rev-parse --git-dir)/CHERRY_PICK_HEAD"; do
+      if [[ -f "$ref_file" ]]; then
+        branch="$(cat "$ref_file")"
+        branch="${branch#refs/heads/}"
+        break
+      fi
+    done
+  fi
+
+  echo "$branch"
+}
+
+# Get branch name
+local_branch="$(get_branch_name)"
+
+# Allowed branch name regex
+valid_branch_regex="^(webtips)_(f|h|r)_[a-zA-Z0-9._-]+$"
+
+# Error message
+message="❌ Invalid branch name: $local_branch
+Branch names in this project must follow: webtips_(f|h|r)_your-feature
+Allowed: main, develop, or matching the above pattern.
+Your commit has been rejected.
+
+💡 To rename your branch:
+  git branch -m $local_branch webtips_f_your-feature-name
+"
+
+# Validate branch
+if [[ ! "$local_branch" == "main" && ! "$local_branch" == "develop" && ! "$local_branch" =~ $valid_branch_regex ]]; then
+  echo "$message"
+  exit 1
+fi
+
+# === Lint staged files ===
+
+# Uncomment the below line to run lint test for each commit
+# npx lint-staged
